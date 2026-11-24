@@ -1855,6 +1855,9 @@ static int a6xx_gmu_rpmh_dep_votes_init(struct device *dev, u32 *votes,
 	}
 
 	/* Fix the vote for zero frequency */
+	if (freqs_count <= 0)
+		return 0;
+
 	votes[0] = 0xffffffff;
 
 	/* Construct a vote for rest of the corners */
@@ -1918,19 +1921,30 @@ static int a6xx_gmu_rpmh_votes_init(struct a6xx_gmu *gmu)
 	/* Build the GX votes */
 	ret = a6xx_gmu_rpmh_arc_votes_init(&gpu->pdev->dev, gmu->gx_arc_votes,
 		gmu->gpu_freqs, gmu->nr_gpu_freqs, "gfx.lvl", sec_id);
+	if (ret)
+		return ret;
 
-	ret |= a6xx_gmu_rpmh_dep_votes_init(&gpu->pdev->dev, gmu->dep_arc_votes,
-		gmu->gpu_freqs, gmu->nr_gpu_freqs);
+	if (adreno_is_a8xx(adreno_gpu)) {
+		ret = a6xx_gmu_rpmh_dep_votes_init(&gpu->pdev->dev,
+			gmu->dep_arc_votes, gmu->gpu_freqs, gmu->nr_gpu_freqs);
+		if (ret)
+			return ret;
+	}
 
 	/* Build the CX votes */
-	ret |= a6xx_gmu_rpmh_arc_votes_init(gmu->dev, gmu->cx_arc_votes,
+	ret = a6xx_gmu_rpmh_arc_votes_init(gmu->dev, gmu->cx_arc_votes,
 		gmu->gmu_freqs, gmu->nr_gmu_freqs, "cx.lvl", "mx.lvl");
+	if (ret)
+		return ret;
 
 	/* Build the interconnect votes */
-	if (a6xx_gmu_scales_bw(gmu))
-		ret |= a6xx_gmu_rpmh_bw_votes_init(adreno_gpu, info, gmu);
+	if (a6xx_gmu_scales_bw(gmu)) {
+		ret = a6xx_gmu_rpmh_bw_votes_init(adreno_gpu, info, gmu);
+		if (ret)
+			return ret;
+	}
 
-	return ret;
+	return 0;
 }
 
 static int a6xx_gmu_build_freq_table(struct device *dev, unsigned long *freqs,
