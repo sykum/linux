@@ -1,0 +1,25 @@
+name: Trigger rs-extras kernel build
+
+on:
+  push:
+    branches:
+      - x1e-7.4
+      - krane-7.4
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send repository_dispatch to rs-extras
+        env:
+          GH_TOKEN: ${{ secrets.DISPATCH_TOKEN }}
+        run: |
+          case "${GITHUB_REF_NAME}" in
+            x1e-*)   PKG="linux-aarch64-x1e-rs" ;;
+            krane-*) PKG="linux-aarch64-krane-rs" ;;
+          esac
+          gh api repos/sykum/rs-extras/dispatches \
+            -f event_type=kernel-updated \
+            -F "client_payload[package]=${PKG}" \
+            -F "client_payload[branch]=${GITHUB_REF_NAME}" \
+            -F "client_payload[ref]=${GITHUB_SHA}"
